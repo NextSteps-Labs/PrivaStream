@@ -32,7 +32,7 @@ Respeta la estructura creada por el script de arquitectura. No crees carpetas en
 `│`  
 `├── scripts/                        # Automatización y DevSecOps`  
 `│   ├── install.sh                  # Instalación en Debian/Ubuntu`  
-`│   └── publish_public.ps1          # Sincronización GitLab <-> GitHub`  
+
 `│`  
 `├── tests/                          # Pruebas Unitarias`  
 `│   ├── backend_test.py             # Pruebas de API`  
