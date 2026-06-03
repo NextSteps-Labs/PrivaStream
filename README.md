@@ -1,89 +1,115 @@
 # PrivaStream
-Desarrollo de un Servidor de Entretenimiento Local: Un Proyecto de Software Libre y Austero.
+
+Servidor de Entretenimiento Local y Descentralizado: Un Proyecto de Software Libre y Autero bajo principios de Soberania Digital.
 
 ---
 
-## 🚀 Guía Rápida: Cómo Ejecutar y Usar PrivaStream
+## 1. Introduccion
 
-Este proyecto está construido bajo una arquitectura Zero-Trust y está pensado para desplegarse fácilmente sobre un entorno Linux (ej. Ubuntu/Debian) usando nuestros scripts DevSecOps.
+PrivaStream es una plataforma diseñada para permitir la transmision multimedia y mensajeria segura P2P sin depender de infraestructuras centralizadas en la nube. 
 
-### 1. Inicializar la Infraestructura del Servidor
-Toda la configuración pesada de Nginx, seguridad, Firewall y creación de túneles ha sido automatizada. Para ejecutarla:
+> [!NOTE]
+> Para obtener detalles exhaustivos sobre la arquitectura, la especificacion completa de la API REST y los estandares de programacion, consulte la [Documentacion Maestra](file:///C:/Users/Lucero/.gemini/antigravity/scratch/PrivaStream/docs/documentacion_maestra.md).
 
-1. Ingresa a tu servidor Linux (o entorno WSL/VM local si estás desarrollando).
+---
 
-2. Ve al directorio del script y dales permisos de ejecución:
+## 2. Guia Rapida: Como Ejecutar y Usar PrivaStream
 
+Este proyecto esta construido bajo una arquitectura Zero-Trust y esta optimizado para desplegarse sobre entornos Linux (Debian/Ubuntu).
+
+### Fase 2.1: Inicializar la Infraestructura del Servidor
+La configuracion de Nginx, politicas de Firewall y dependencias iniciales del sistema se encuentran automatizadas en nuestros scripts de despliegue.
+
+1. Ingrese a la consola de su servidor local o maquina virtual.
+2. Navegue al directorio de scripts y otorgue permisos de ejecucion:
    ```bash
    cd scripts/
    chmod +x install.sh
    ```
-
-3. Ejecuta el script como administrador (root):
-
+3. Ejecute el script instalador con privilegios de administrador:
    ```bash
    sudo ./install.sh
    ```
-   > **Nota:** Este script instalará automáticamente las dependencias, configurará e iniciará Nginx, y activará el Firewall (UFW) cerrando todo menos lo esencial.
 
-### 2. Conectar al Mundo Exterior (Cloudflare Tunnel)
-Para que puedas acceder desde cualquier parte de internet sin abrir los puertos de tu router:
+> [!IMPORTANT]
+> El script `install.sh` cerrara los puertos de red no esenciales mediante el Firewall (UFW) y dejara activo exclusivamente el proxy Nginx en el puerto local 8080 para canalizar el trafico entrante de forma segura.
 
-1. Autentica el daemon de Cloudflare (instalado en el paso anterior) con tu cuenta:
+### Fase 2.2: Configuracion del Tunel Seguro (Cloudflare Tunnel)
+Para exponer su servidor local de streaming de forma segura a internet sin realizar Port Forwarding en su enrutador, siga estos pasos:
 
+1. Autentique el daemon de Cloudflare con su cuenta:
    ```bash
    sudo cloudflared tunnel login
    ```
-
-2. Crea el túnel dedicado para el streaming:
-
+2. Cree un tunel exclusivo para el proyecto:
    ```bash
    sudo cloudflared tunnel create privastream
    ```
-
-3. Rutéalo a tu dominio:
-
+3. Vincule el tunel a su zona DNS:
    ```bash
    sudo cloudflared tunnel route dns privastream midominio.com
    ```
-
-4. Pon a correr el túnel apuntando a Nginx (Localhost puerto 8080):
-
+4. Inicie la ejecucion del tunel direccionando el trafico al puerto local de Nginx (8080):
    ```bash
    cloudflared tunnel run --url http://127.0.0.1:8080 privastream
    ```
-*(Opcional: Si deseas que el túnel inicie automáticamente al encender el servidor, puedes instalarlo como servicio con `sudo cloudflared service install`)*
 
-### 3. Levantar tus Servicios (Backend / Frontend)
-Todo el tráfico que entra a tu servidor de forma segura ahora es manejado por **Nginx**.
+> [!TIP]
+> Si desea que el tunel se inicie como un servicio persistente del sistema al encender el servidor, instale el servicio del daemon ejecutando `sudo cloudflared service install`.
 
-- Nginx espera que tu **Backend/API** esté corriendo en el puerto **3000** interno (`http://127.0.0.1:3000`). Todas las peticiones a `midominio.com/api` irán directo a tu código.
-- Nginx servirá los archivos estáticos subidos a `/media` desde la carpeta `/var/www/privastream/media/`.
+### Fase 2.3: Ejecucion de Servicios (Backend / Frontend)
+El trafico entrante en el puerto 8080 es ruteado automaticamente por Nginx.
+*   **Backend (API)**: Nginx redirecciona las peticiones de `/api` hacia el puerto local 3000 (`http://127.0.0.1:3000`). Asegurese de iniciar su servidor Node.js en este puerto.
+*   **Archivos Multimedia**: Se despachan directamente desde `/var/www/privastream/media/` por el proxy web para optimizar el rendimiento.
 
-Si vas a desarrollar, recuerda instalar dependencias en ambas carpetas (`npm install`).
+Antes de arrancar en modo desarrollo, instale las dependencias locales en los directorios correspondientes:
+```bash
+# Para el backend
+cd backend/
+npm install
+npm run dev
 
----
-
-## 🛠️ Configuración Técnica
-
-### Variables de Entorno (.env)
-Copia el archivo `.env.example` a `.env` y ajusta los valores:
-*   **SERVER_PORT**: Puerto donde corre el backend (defecto: 3000).
-*   **MEDIA_UPLOAD_PATH**: Ruta absoluta en Linux donde se guardan los videos (defecto: `/var/www/privastream/media`).
-*   **ALLOWED_HOSTS**: Dominios autorizados para evitar ataques de Host-Header.
-
-### 🧪 Ejecución de Pruebas
-Contamos con una suite de pruebas básicas en la carpeta `/tests`.
-*   **Backend:** `python -m unittest discover -s tests -p "backend_test.py"`
-*   **Frontend:** `npm test` (ver configuración en carpeta frontend).
+# Para el frontend
+cd ../frontend/
+npm install
+npm run dev
+```
 
 ---
 
-## 🆘 Troubleshooting (Solución de Problemas)
+## 3. Configuracion Tecnica y Entorno
 
-| Problema | Causa Probable | Solución |
+### Archivo de Entorno (.env)
+Establezca las variables requeridas copiando el archivo de ejemplo:
+```bash
+cp backend/.env.example backend/.env
+```
+
+| Variable | Descripcion | Valor por Defecto |
 | :--- | :--- | :--- |
-| **Error 502 Bad Gateway** | El Backend de Node.js no está encendido o usa el puerto incorrecto. | Asegura que el backend corre en el puerto 3000 y que `.env` está cargado. |
-| **Permission Denied en subidas** | El servidor Node no tiene permisos de escritura en `/var/www/privastream/media`. | Ejecuta el script `install.sh` y reinicia tu sesión de usuario para aplicar el grupo `www-data`. |
-| **Videos no se reproducen** | Nginx no encuentra los archivos en la ruta del alias. | Verifica que `MEDIA_UPLOAD_PATH` en el backend coincida exactamente con la ruta en `nginx/conf.d/privastream.conf`. |
-| **Túnel no conecta** | Token de Cloudflare expirado o firewall bloqueando salida. | Ejecuta `cloudflared tunnel status` para diagnosticar. |
+| `SERVER_PORT` | Puerto de escucha interna de la API. | `3000` |
+| `MEDIA_UPLOAD_PATH` | Ruta absoluta en disco para los archivos multimedia. | `/var/www/privastream/media` |
+| `ALLOWED_HOSTS` | Dominios o IPs autorizados para procesar peticiones. | `localhost,127.0.0.1` |
+
+### Pruebas de Integracion y Calidad
+Ejecute la suite de pruebas unitarias locales para verificar el estado del codigo:
+*   **Unitarias de Backend**:
+    ```bash
+    python -m unittest discover -s tests -p "backend_test.py"
+    ```
+*   **Unitarias de Frontend**:
+    ```bash
+    cd frontend/
+    npm test
+    ```
+
+---
+
+## 4. Resolucion de Problemas Comunes (Troubleshooting)
+
+| Sintoma detectado | Causa mas probable | Accion correctiva recomendada |
+| :--- | :--- | :--- |
+| **Error 502 Bad Gateway** | El servidor de Node.js no esta en ejecucion o esta escuchando en un puerto diferente al 3000. | Verifique que el servicio backend este arriba y que la variable `SERVER_PORT` este configurada correctamente en el archivo `.env`. |
+| **Permission Denied en Cargas** | El proceso de Node.js no posee privilegios de escritura sobre el directorio de medios `/var/www/privastream/media`. | Asigne el grupo `www-data` al directorio de cargas y asegurese de que el usuario de ejecucion pertenezca al grupo. |
+| **Fallo de Reproduccion / Seeking** | La ruta de almacenamiento de archivos local no esta sincronizada con el alias del proxy Nginx. | Valide que `MEDIA_UPLOAD_PATH` en el backend coincida exactamente con la directiva `root` en `nginx/conf.d/privastream.conf`. |
+| **El Tunel no Conecta** | El token del tunel ha expirado o el Firewall (UFW) bloquea las peticiones de red salientes hacia Cloudflare. | Revise el estado del tunel ejecutando `cloudflared tunnel status` e inspeccione las reglas del firewall local. |
